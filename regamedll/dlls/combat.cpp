@@ -315,8 +315,6 @@ void RadiusDamage(Vector vecSrc, entvars_t *pevInflictor, entvars_t *pevAttacker
 
 					if (tr.flFraction != 1.0f)
 						flAdjustedDamage = 0.0f;
-					else
-						pEntity->SetDmgPenetrationLevel(1);
 				}
 #endif
 			}
