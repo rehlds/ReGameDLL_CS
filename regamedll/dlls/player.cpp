@@ -921,6 +921,9 @@ BOOL EXT_FUNC CBasePlayer::__API_HOOK(TakeDamage)(entvars_t *pevInflictor, entva
 	// don't take damage while godmode is enabled (cheat command "god")
 	if (pev->flags & FL_GODMODE)
 		return FALSE;
+
+	// Lethal damage may synchronously disconnect a bot and replace its private data.
+	edict_t *pVictimEdict = edict();
 #endif
 
 #ifdef REGAMEDLL_ADD
@@ -1046,6 +1049,11 @@ BOOL EXT_FUNC CBasePlayer::__API_HOOK(TakeDamage)(entvars_t *pevInflictor, entva
 
 		LogAttack(pAttack, this, bTeamAttack, int(flDamage), armorHit, pev->health - flDamage, pev->armorvalue, GetKillerWeaponName(pevInflictor, pevAttacker));
 		bTookDamage = CBaseMonster::TakeDamage(pevInflictor, pevAttacker, int(flDamage), bitsDamageType);
+
+#ifdef REGAMEDLL_FIXES
+		if (GET_PRIVATE(pVictimEdict) != this)
+			return bTookDamage;
+#endif
 
 		if (bTookDamage)
 		{
@@ -1304,6 +1312,11 @@ BOOL EXT_FUNC CBasePlayer::__API_HOOK(TakeDamage)(entvars_t *pevInflictor, entva
 	// this cast to INT is critical!!! If a player ends up with 0.5 health, the engine will get that
 	// as an int (zero) and think the player is dead! (this will incite a clientside screentilt, etc)
 	bTookDamage = CBaseMonster::TakeDamage(pevInflictor, pevAttacker, int(flDamage), bitsDamageType);
+
+#ifdef REGAMEDLL_FIXES
+	if (GET_PRIVATE(pVictimEdict) != this)
+		return bTookDamage;
+#endif
 
 	if (bTookDamage)
 	{
@@ -2568,7 +2581,16 @@ void EXT_FUNC CBasePlayer::__API_HOOK(Killed)(entvars_t *pevAttacker, int iGib)
 
 	SendFOV(0);
 
+#ifdef REGAMEDLL_FIXES
+	// A round-end hook can kick the dying bot. Only the engine-owned edict
+	// survives CCSBotManager::ClientDisconnect in that case.
+	edict_t *pVictimEdict = edict();
+#endif
 	CSGameRules()->CheckWinConditions();
+#ifdef REGAMEDLL_FIXES
+	if (GET_PRIVATE(pVictimEdict) != this)
+		return;
+#endif
 	m_bNotKilled = false;
 
 	if (m_bHasC4)
