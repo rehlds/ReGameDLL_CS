@@ -435,6 +435,14 @@ void CCSBot::Update()
 			m_enemy = nullptr;
 			m_isEnemyVisible = false;
 		}
+#ifdef REGAMEDLL_FIXES
+		else if (BotRelationship(m_enemy) == BOT_TEAMMATE)
+		{
+			// our enemy has joined our team
+			m_enemy = nullptr;
+			m_isEnemyVisible = false;
+		}
+#endif
 		else
 		{
 			// check LOS to current enemy (chest & head), in case he's dead (GetNearestEnemy() only returns live players)

@@ -1097,6 +1097,13 @@ CBasePlayer *CCSBot::GetRecognizedEnemy()
 	if (m_enemyQueueAttendIndex >= m_enemyQueueCount)
 		return nullptr;
 
+#ifdef REGAMEDLL_FIXES
+	// the threat may have joined our team since it was recognized
+	CBasePlayer *pThreat = m_enemyQueue[m_enemyQueueAttendIndex].player;
+	if (pThreat && BotRelationship(pThreat) == BOT_TEAMMATE)
+		return nullptr;
+#endif
+
 	return m_enemyQueue[m_enemyQueueAttendIndex].player;
 }
 
