@@ -116,8 +116,16 @@ inline int CBaseEntity::GetDmgPenetrationLevel() const
 
 inline void CBaseEntity::KilledInflicted(entvars_t *pevInflictor, entvars_t *pevAttacker, int iGib)
 {
+#ifdef REGAMEDLL_FIXES
+	edict_t *pVictimEdict = edict();
+#endif
 	CSEntity()->m_pevLastInflictor = pevInflictor;
 	Killed(pevAttacker, iGib);
+#ifdef REGAMEDLL_FIXES
+	// Killed can release both the bot and its API object.
+	if (GET_PRIVATE(pVictimEdict) != this)
+		return;
+#endif
 	CSEntity()->m_pevLastInflictor = nullptr;
 }
 
