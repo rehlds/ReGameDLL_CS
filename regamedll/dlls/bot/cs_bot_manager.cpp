@@ -236,6 +236,13 @@ void CCSBotManager::ServerActivate()
 	m_zoneCount = 0;
 	m_gameScenario = SCENARIO_DEATHMATCH;
 
+#ifdef REGAMEDLL_FIXES
+	// Free stale navigation data of the previous map,
+	// LoadNavigationMap does this only when bots are allowed
+	if (!AreBotsAllowed())
+		DestroyNavigationMap();
+#endif
+
 	LoadNavigationMap();
 	RestartRound();
 
@@ -1378,6 +1385,35 @@ bool CCSBotManager::LoadNavigationMap()
 
 	return true;
 }
+
+#ifdef REGAMEDLL_ADD
+// Generate the spawn points for mp_randomspawn when bots are not allowed,
+// otherwise LoadNavigationMap has already done it
+void CCSBotManager::LoadRandomSpawnPoints()
+{
+	if (m_isMapDataLoaded || AreBotsAllowed() || randomspawn.value <= 0)
+		return;
+
+	// try it only once per map
+	m_isMapDataLoaded = true;
+
+	// The navigation data may be already loaded for the improved hostages,
+	// they hold pointers to it, so it must be neither reloaded nor freed here
+	bool bUsedByHostages = !TheNavAreaList.empty();
+
+	if (::LoadNavigationMap() != NAV_OK)
+	{
+		CONSOLE_ECHO("ERROR: mp_randomspawn requires a valid navigation file 'maps/%s.nav'\n", STRING(gpGlobals->mapname));
+		return;
+	}
+
+	GenerateSpawnPointsFromNavData();
+
+	// nobody else needs it without bots
+	if (!bUsedByHostages)
+		DestroyNavigationMap();
+}
+#endif
 
 // Search the map entities to determine the game scenario and define important zones.
 void CCSBotManager::DetermineMapScenario()

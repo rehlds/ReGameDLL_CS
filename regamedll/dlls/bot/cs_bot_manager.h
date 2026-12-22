@@ -57,6 +57,9 @@ public:
 
 public:
 	bool LoadNavigationMap();
+#ifdef REGAMEDLL_ADD
+	void LoadRandomSpawnPoints();
+#endif
 	void DetermineMapScenario();
 	void OnFreeEntPrivateData(CBaseEntity *pEntity);
 	void OnDestroyNavDataNotify(NavNotifyDestroyType navNotifyType, void *dead);
