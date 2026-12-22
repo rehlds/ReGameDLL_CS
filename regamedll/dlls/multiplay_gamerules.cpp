@@ -5098,6 +5098,11 @@ void CHalfLifeMultiplay::ServerActivate()
 
 	ReadMultiplayCvars();
 	CheckMapConditions();
+
+#ifdef REGAMEDLL_ADD
+	if (TheCSBots())
+		TheCSBots()->LoadRandomSpawnPoints();
+#endif
 }
 
 TeamName CHalfLifeMultiplay::SelectDefaultTeam()
