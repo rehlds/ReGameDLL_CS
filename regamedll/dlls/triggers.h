@@ -177,11 +177,12 @@ public:
 		float renderamt;
 		Vector rendercolor;
 		int renderfx;
+		int serialnumber; // the entity index can be reused by another entity
 	};
 	CUtlMap<int, RenderGroup_t> m_RenderGroups;
 
 private:
-	bool FindSharedRenderGroup(int entityIndex, RenderGroup_t &group) const;
+	bool FindSharedRenderGroup(edict_t *pentTarget, RenderGroup_t &group) const;
 #endif
 
 };
