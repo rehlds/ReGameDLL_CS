@@ -179,6 +179,9 @@ public:
 		int renderfx;
 	};
 	CUtlMap<int, RenderGroup_t> m_RenderGroups;
+
+private:
+	bool FindSharedRenderGroup(int entityIndex, RenderGroup_t &group) const;
 #endif
 
 };

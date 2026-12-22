@@ -411,6 +411,27 @@ void CRenderFxManager::Restart()
 	}
 }
 
+// Find the original render properties of the entity
+// that were already saved by another env_render with the same target
+bool CRenderFxManager::FindSharedRenderGroup(int entityIndex, RenderGroup_t &group) const
+{
+	CRenderFxManager *pRender = nullptr;
+	while ((pRender = UTIL_FindEntityByClassname(pRender, "env_render")))
+	{
+		if (pRender == this || !FStrEq(STRING(pRender->pev->target), STRING(pev->target)))
+			continue;
+
+		int index = pRender->m_RenderGroups.Find(entityIndex);
+		if (index != pRender->m_RenderGroups.InvalidIndex())
+		{
+			group = pRender->m_RenderGroups[index];
+			return true;
+		}
+	}
+
+	return false;
+}
+
 #endif // REGAMEDLL_FIXES
 
 void CRenderFxManager::Use(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TYPE useType, float value)
@@ -427,14 +448,21 @@ void CRenderFxManager::Use(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 		entvars_t *pevTarget = VARS(pentTarget);
 
 #ifdef REGAMEDLL_FIXES
-		RenderGroup_t group;
-		group.renderfx = pevTarget->renderfx;
-		group.renderamt = pevTarget->renderamt;
-		group.rendermode = pevTarget->rendermode;
-		group.rendercolor = pevTarget->rendercolor;
-
 		int entityIndex = ENTINDEX(pevTarget);
-		if (m_RenderGroups.Find(entityIndex) == m_RenderGroups.InvalidIndex()) {
+		if (m_RenderGroups.Find(entityIndex) == m_RenderGroups.InvalidIndex())
+		{
+			RenderGroup_t group;
+
+			// If another env_render has already changed this entity,
+			// its current render properties are not the original ones
+			if (!FindSharedRenderGroup(entityIndex, group))
+			{
+				group.renderfx = pevTarget->renderfx;
+				group.renderamt = pevTarget->renderamt;
+				group.rendermode = pevTarget->rendermode;
+				group.rendercolor = pevTarget->rendercolor;
+			}
+
 			m_RenderGroups.Insert(entityIndex, group);
 		}
 #endif
