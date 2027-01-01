@@ -31,6 +31,8 @@
 #ifdef _WIN32
 	#define WIN32_LEAN_AND_MEAN
 	#include "windows.h"
+#elif defined(OSX)
+	#include <mach-o/dyld.h>
 #endif // _WIN32
 
 // InterfaceReg
@@ -131,6 +133,21 @@ CSysModule *Sys_LoadModule(const char *pModuleName)
 #else
 	HMODULE hDLL  = nullptr;
 	char szAbsoluteModuleName[1024];
+
+#ifdef OSX
+	// dlopen on macOS does not match a bare name with the modules loaded already, only a path
+	for (uint32_t i = 0; i < _dyld_image_count(); i++)
+	{
+		const char *pImagePath = _dyld_get_image_name(i);
+		const char *pImageName = pImagePath ? strrchr(pImagePath, '/') : nullptr;
+		if (pImageName && !strcasecmp(pImageName + 1, pModuleName))
+		{
+			pModuleName = pImagePath;
+			break;
+		}
+	}
+#endif // OSX
+
 	if (pModuleName[0] != '/')
 	{
 		// As LoadLibrary on Windows: the name goes to the search of the system, which finds

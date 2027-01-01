@@ -70,11 +70,9 @@
 	#include <ctype.h>
 	//#include <dirent.h>
 	#include <dlfcn.h>
-	#include <elf.h>
 	#include <errno.h>
 	#include <fcntl.h>
 	#include <limits.h>
-	#include <link.h>
 	#include <netdb.h>
 	#include <netinet/in.h>
 	#include <pthread.h>
@@ -88,6 +86,12 @@
 	#include <sys/sysinfo.h>
 	#endif
 	#include <unistd.h>
+	#ifdef OSX
+		#include <sys/sysctl.h>
+	#else
+		#include <elf.h>
+		#include <link.h>
+	#endif
 #endif // _WIN32
 
 #include <string>
@@ -170,7 +174,11 @@
 	#define NOINLINE __attribute__((noinline))
 	#define ALIGN16 __attribute__((aligned(16)))
 	#define NORETURN __attribute__((noreturn))
+#ifdef __aarch64__
+	#define FORCE_STACK_ALIGN
+#else
 	#define FORCE_STACK_ALIGN __attribute__((force_align_arg_pointer))
+#endif // __aarch64__
 
 #if defined __INTEL_COMPILER
 	#define FUNC_TARGET(x)

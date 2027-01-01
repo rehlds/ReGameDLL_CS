@@ -30,7 +30,9 @@
 
 #include "osconfig.h"
 
+#ifndef OSX
 #include <malloc.h> // need this for _alloca
+#endif
 #include <string.h> // need this for memset
 
 #include "archtypes.h"
@@ -41,7 +43,9 @@
 #endif
 
 // Used to step into the debugger
-#if defined(__GNUC__) || defined(__clang__)
+#if defined(__aarch64__)
+	#define DebuggerBreak() __asm__ __volatile__("brk #0xf000;")
+#elif defined(__GNUC__) || defined(__clang__)
 	#define DebuggerBreak() __asm__ __volatile__("int3;")
 #else
 	#define DebuggerBreak() __debugbreak()
@@ -71,7 +75,7 @@
 // Can't use extern "C" when DLL exporting a global
 #define DLL_GLOBAL_EXPORT extern __declspec(dllexport)
 #define DLL_GLOBAL_IMPORT extern __declspec(dllimport)
-#elif defined __linux__ || defined __FreeBSD__ || defined __NetBSD__ || defined __OpenBSD__
+#elif defined __linux__ || defined OSX || defined __FreeBSD__ || defined __NetBSD__ || defined __OpenBSD__
 
 // Used for dll exporting and importing
 #define DLL_EXPORT extern "C"
