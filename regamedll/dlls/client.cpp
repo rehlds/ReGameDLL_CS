@@ -958,6 +958,20 @@ void Host_Say(edict_t *pEntity, BOOL teamonly)
 	SendSayMessage(pPlayer, pcmd, teamonly, p, pszFormat, pszConsoleFormat, bSenderDead, placeName, consoleUsesPlaceName);
 }
 
+// Checks whether the receiver is on the same team as the sender for chat purposes
+static bool IsChatTeammate(CBasePlayer *pSender, CBasePlayer *pReceiver)
+{
+#ifdef REGAMEDLL_FIXES
+	// there's no team on FFA mode, but spectators are still a team
+	if (CSGameRules()->IsFreeForAll() && (pSender->m_iTeam == CT || pSender->m_iTeam == TERRORIST))
+		return false;
+#endif
+
+	// NOTE: Don't use CSGameRules()->PlayerRelationship() here, it relies on IsPlayer(),
+	// which returns FALSE for a receiver with the FL_SPECTATOR flag
+	return pSender->m_iTeam == pReceiver->m_iTeam;
+}
+
 LINK_HOOK_VOID_CHAIN(SendSayMessage, (CBasePlayer *pPlayer, const char *pszCmd, BOOL teamonly, const char *pszText, const char *pszFormat, const char *pszConsoleFormat, bool bSenderDead, const char *placeName, bool consoleUsesPlaceName), pPlayer, pszCmd, teamonly, pszText, pszFormat, pszConsoleFormat, bSenderDead, placeName, consoleUsesPlaceName)
 
 void EXT_FUNC __API_HOOK(SendSayMessage)(CBasePlayer *pPlayer, const char *pszCmd, BOOL teamonly, const char *pszText, const char *pszFormat, const char *pszConsoleFormat, bool bSenderDead, const char *placeName, bool consoleUsesPlaceName)
@@ -1035,13 +1049,7 @@ void EXT_FUNC __API_HOOK(SendSayMessage)(CBasePlayer *pPlayer, const char *pszCm
 		if (gpGlobals->deathmatch != 0.0f && CSGameRules()->m_VoiceGameMgr.PlayerHasBlockedPlayer(pReceiver, pPlayer))
 			continue;
 
-		if (teamonly
-#ifdef REGAMEDLL_FIXES
-			&& CSGameRules()->PlayerRelationship(pPlayer, pReceiver) != GR_TEAMMATE
-#else
-			&& pReceiver->m_iTeam != pPlayer->m_iTeam
-#endif
-			)
+		if (teamonly && !IsChatTeammate(pPlayer, pReceiver))
 			continue;
 
 		if (
@@ -1054,13 +1062,7 @@ void EXT_FUNC __API_HOOK(SendSayMessage)(CBasePlayer *pPlayer, const char *pszCm
 				continue;
 		}
 
-		if ((pReceiver->m_iIgnoreGlobalChat == IGNOREMSG_ENEMY
-#ifdef REGAMEDLL_FIXES
-				&& CSGameRules()->PlayerRelationship(pPlayer, pReceiver) == GR_TEAMMATE
-#else
-				&& pReceiver->m_iTeam == pPlayer->m_iTeam
-#endif
-				)
+		if ((pReceiver->m_iIgnoreGlobalChat == IGNOREMSG_ENEMY && IsChatTeammate(pPlayer, pReceiver))
 			|| pReceiver->m_iIgnoreGlobalChat == IGNOREMSG_NONE)
 		{
 			MESSAGE_BEGIN(MSG_ONE, gmsgSayText, nullptr, pReceiver->pev);
