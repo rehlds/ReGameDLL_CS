@@ -397,6 +397,12 @@ void CRenderFxManager::Restart()
 		}
 
 		RenderGroup_t *pGroup = &m_RenderGroups[index];
+		if (pGroup->serialnumber != pentTarget->serialnumber) {
+			// index is used by another entity now
+			m_RenderGroups.RemoveAt(index);
+			continue;
+		}
+
 		if (!(pev->spawnflags & SF_RENDER_MASKFX))
 			pevTarget->renderfx = pGroup->renderfx;
 
@@ -408,7 +414,29 @@ void CRenderFxManager::Restart()
 
 		if (!(pev->spawnflags & SF_RENDER_MASKCOLOR))
 			pevTarget->rendercolor = pGroup->rendercolor;
+
+		// restored, on the next use save the actual properties again
+		m_RenderGroups.RemoveAt(index);
 	}
+}
+
+// Find the original render properties of the entity
+// that were already saved by another env_render
+bool CRenderFxManager::FindSharedRenderGroup(edict_t *pentTarget, RenderGroup_t &group) const
+{
+	CRenderFxManager *pRender = nullptr;
+	while ((pRender = UTIL_FindEntityByClassname(pRender, "env_render")))
+	{
+		int index = pRender->m_RenderGroups.Find(ENTINDEX(pentTarget));
+		if (index != pRender->m_RenderGroups.InvalidIndex()
+			&& pRender->m_RenderGroups[index].serialnumber == pentTarget->serialnumber)
+		{
+			group = pRender->m_RenderGroups[index];
+			return true;
+		}
+	}
+
+	return false;
 }
 
 #endif // REGAMEDLL_FIXES
@@ -427,15 +455,24 @@ void CRenderFxManager::Use(CBaseEntity *pActivator, CBaseEntity *pCaller, USE_TY
 		entvars_t *pevTarget = VARS(pentTarget);
 
 #ifdef REGAMEDLL_FIXES
-		RenderGroup_t group;
-		group.renderfx = pevTarget->renderfx;
-		group.renderamt = pevTarget->renderamt;
-		group.rendermode = pevTarget->rendermode;
-		group.rendercolor = pevTarget->rendercolor;
-
 		int entityIndex = ENTINDEX(pevTarget);
-		if (m_RenderGroups.Find(entityIndex) == m_RenderGroups.InvalidIndex()) {
-			m_RenderGroups.Insert(entityIndex, group);
+		int index = m_RenderGroups.Find(entityIndex);
+		if (index == m_RenderGroups.InvalidIndex() || m_RenderGroups[index].serialnumber != pentTarget->serialnumber)
+		{
+			RenderGroup_t group;
+
+			// If another env_render has already changed this entity,
+			// its current render properties are not the original ones
+			if (!FindSharedRenderGroup(pentTarget, group))
+			{
+				group.renderfx = pevTarget->renderfx;
+				group.renderamt = pevTarget->renderamt;
+				group.rendermode = pevTarget->rendermode;
+				group.rendercolor = pevTarget->rendercolor;
+				group.serialnumber = pentTarget->serialnumber;
+			}
+
+			m_RenderGroups.InsertOrReplace(entityIndex, group);
 		}
 #endif
 
