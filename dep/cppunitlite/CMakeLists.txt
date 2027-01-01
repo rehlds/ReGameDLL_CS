@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.1)
+cmake_minimum_required(VERSION 3.5)
 project(cppunitlite CXX)
 
 add_library(cppunitlite STATIC)
@@ -20,6 +20,8 @@ target_compile_definitions(cppunitlite PRIVATE
 	_GLIBCXX_USE_CXX11_ABI=0
 )
 
-target_compile_options(cppunitlite PRIVATE
-	-m32
-)
+if (NOT X64BITS)
+	target_compile_options(cppunitlite PRIVATE
+		-m32
+	)
+endif()

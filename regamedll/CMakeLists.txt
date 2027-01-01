@@ -17,7 +17,7 @@
 #    make
 #----------------------------------------
 
-cmake_minimum_required(VERSION 3.1)
+cmake_minimum_required(VERSION 3.5)
 project(regamedll CXX)
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -108,8 +108,11 @@ if (CMAKE_CXX_COMPILER_ID STREQUAL "Intel")
 		set(COMPILE_FLAGS "${COMPILE_FLAGS} -ipo")
 		set(LINK_FLAGS "${LINK_FLAGS} -ipo")
 	endif()
-elseif (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-	if (NOT XASH_COMPAT OR XASH_AMD64 OR XASH_X86)
+elseif (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+	if (APPLE AND CMAKE_SYSTEM_PROCESSOR STREQUAL "arm64")
+		# Rounding and char sign of x86: player movement has to match prediction of the client
+		set(COMPILE_FLAGS "${COMPILE_FLAGS} -ffp-contract=off -fsigned-char")
+	elseif (NOT XASH_COMPAT OR XASH_AMD64 OR XASH_X86)
 		# Produce code optimized for the most common IA32/AMD64/EM64T processors.
 		# As new processors are deployed in the marketplace, the behavior of this option will change.
 		set(COMPILE_FLAGS "${COMPILE_FLAGS} \
@@ -124,7 +127,7 @@ elseif (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "
 		-Wno-sign-compare -Wno-format -Wno-ignored-attributes -Wno-strict-aliasing")
 
 	# Check Clang compiler
-	if (CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+	if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 		set(COMPILE_FLAGS "${COMPILE_FLAGS} \
 			-Wno-unused-local-typedef\
 			-Wno-unused-private-field\
@@ -144,7 +147,10 @@ elseif (CMAKE_CXX_COMPILER_ID STREQUAL "GNU" OR CMAKE_CXX_COMPILER_ID STREQUAL "
 	endif()
 endif()
 
-if (NOT DEBUG)
+if (APPLE)
+	# Weak C++ symbols merge across loaded modules on macOS: export C symbols only
+	set(LINK_FLAGS "${LINK_FLAGS} -Wl,-dead_strip -Wl,-unexported_symbol,'__Z*'")
+elseif (NOT DEBUG)
 	set(LINK_FLAGS "${LINK_FLAGS} \
 		-Wl,-gc-sections -Wl,--version-script=\"${PROJECT_SOURCE_DIR}/../version_script.lds\"")
 	if (CMAKE_SYSTEM_NAME MATCHES "BSD|DragonFly")
@@ -357,7 +363,9 @@ if (CMAKE_BUILD_TYPE MATCHES Unittests)
 		add_subdirectory(../dep/cppunitlite cppunitlite)
 	endif()
 
-	set(LINK_FLAGS "${LINK_FLAGS} -no-pie -Wl,--no-export-dynamic")
+	if (NOT APPLE)
+		set(LINK_FLAGS "${LINK_FLAGS} -no-pie -Wl,--no-export-dynamic")
+	endif()
 	add_executable(regamedll ${appversion.sh})
 else()
 	add_library(regamedll SHARED ${appversion.sh})
@@ -383,8 +391,9 @@ target_compile_definitions(regamedll PRIVATE
 	BUILD_LATEST
 	CLIENT_WEAPONS
 	USE_QSTRING
-	_LINUX
-	LINUX
+	$<$<PLATFORM_ID:Darwin>:OSX>
+	$<$<NOT:$<PLATFORM_ID:Darwin>>:_LINUX>
+	$<$<NOT:$<PLATFORM_ID:Darwin>>:LINUX>
 	NDEBUG
 	_GLIBCXX_USE_CXX11_ABI=0
 	_stricmp=strcasecmp
@@ -421,13 +430,13 @@ if (USE_STATIC_LIBSTDC)
 	set(LINK_FLAGS "${LINK_FLAGS} -static-libgcc -static-libstdc++")
 endif()
 
-set(LINK_FLAGS "${LINK_FLAGS} -Wl,-rpath,'$ORIGIN/.'")
+if (NOT APPLE)
+	set(LINK_FLAGS "${LINK_FLAGS} -Wl,-rpath,'$ORIGIN/.' -Wl,-z,notext")
+endif()
 
 if (CMAKE_SIZEOF_VOID_P EQUAL 4)
 	set(LINK_FLAGS "${LINK_FLAGS} -L${PROJECT_SOURCE_DIR}/lib/linux32")
 endif()
-
-set(LINK_FLAGS "${LINK_FLAGS} -Wl,-z,notext")
 
 set_target_properties(regamedll PROPERTIES
 	COMPILE_FLAGS ${COMPILE_FLAGS}
