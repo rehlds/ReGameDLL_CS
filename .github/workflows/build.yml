@@ -331,6 +331,68 @@ jobs:
           name: linux32
           path: publish/*
 
+  windows64:
+    name: 'Windows x64'
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-2025
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build
+        run: |
+          msbuild msvc/ReGameDLL.sln -p:Configuration=Release /t:Clean,Build /p:Platform=x64 /p:PlatformToolset=v143
+
+      - name: Move files
+        run: |
+          mkdir publish\debug
+          mkdir publish\bin\win64\cstrike\dlls
+          move msvc\x64\Release\mp.dll publish\bin\win64\cstrike\dlls\mp.dll
+          move msvc\x64\Release\mp.pdb publish\debug\mp.pdb
+
+      - name: Deploy artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: win64
+          path: publish/*
+
+  macos:
+    name: 'macOS arm64'
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and Run unittests
+        run: |
+          cmake -DX64BITS=ON -DCMAKE_BUILD_TYPE=Unittests -B build && cmake --build build -j4
+          ./build/regamedll/cs || [ $? -eq 3 ]
+
+      - name: Build
+        run: |
+          rm -rf build && cmake -DX64BITS=ON -B build && cmake --build build -j4
+
+      - name: Move files
+        run: |
+          mkdir -p publish/bin/macos-arm64/cstrike/dlls
+          mv build/regamedll/cs.dylib publish/bin/macos-arm64/cstrike/dlls/cs.dylib
+
+      - name: Deploy artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: publish/*
+
   publish:
     name: 'Publish'
     runs-on: ubuntu-latest
