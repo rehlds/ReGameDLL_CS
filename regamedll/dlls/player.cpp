@@ -5651,6 +5651,10 @@ edict_t *EXT_FUNC CBasePlayer::__API_HOOK(EntSelectSpawnPoint)()
 #ifdef REGAMEDLL_ADD
 	else if (randomspawn.value > 0)
 	{
+		// the cvar could be enabled after the map start
+		if (TheCSBots())
+			TheCSBots()->LoadRandomSpawnPoints();
+
 		pSpot = g_pLastSpawn;
 
 		if (SelectSpawnSpot("info_spawn_point", pSpot))
