@@ -1,0 +1,40 @@
+name: macOS
+
+on:
+  workflow_call:
+    inputs:
+      platform:
+        required: true
+        type: string
+
+jobs:
+  arm64:
+    name: 'arm64'
+    if: inputs.platform == 'macos-arm64' || inputs.platform == 'all'
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build and Run unittests
+        run: |
+          cmake -DX64BITS=ON -DCMAKE_BUILD_TYPE=Unittests -B build && cmake --build build -j4
+          ./build/regamedll/cs || [ $? -eq 3 ]
+
+      - name: Build
+        run: |
+          rm -rf build && cmake -DX64BITS=ON -B build && cmake --build build -j4
+
+      - name: Move files
+        run: |
+          mkdir -p publish/bin/macos-arm64/cstrike/dlls
+          mv build/regamedll/cs.dylib publish/bin/macos-arm64/cstrike/dlls/cs.dylib
+
+      - name: Deploy artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-arm64
+          path: publish/*
