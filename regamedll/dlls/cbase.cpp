@@ -1422,6 +1422,9 @@ VectorRef CBaseEntity::__API_HOOK(FireBullets3)(VectorRef vecSrc, VectorRef vecD
 			break;
 		}
 
+		// the entity this hit sets the damage penetration level on
+		EHandle hHitEntity;
+
 		if (tr.flFraction != 1.0f)
 		{
 			CBaseEntity *pEntity = CBaseEntity::Instance(tr.pHit);
@@ -1464,6 +1467,7 @@ VectorRef CBaseEntity::__API_HOOK(FireBullets3)(VectorRef vecSrc, VectorRef vecD
 			flDistance = (flDistance - flCurrentDistance) * flDistanceModifier;
 			vecEnd = vecSrc + (vecDir * flDistance);
 
+			hHitEntity = pEntity;
 			pEntity->SetDmgPenetrationLevel(iStartPenetration - iPenetrationCur);
 			pEntity->TraceAttack(pevAttacker, iCurrentDamage, vecDir, &tr, (DMG_BULLET | DMG_NEVERGIB));
 			iCurrentDamage *= flDamageModifier;
@@ -1472,6 +1476,11 @@ VectorRef CBaseEntity::__API_HOOK(FireBullets3)(VectorRef vecSrc, VectorRef vecD
 			iPenetration = 0;
 
 		ApplyMultiDamage(pev, pevAttacker);
+
+		// ApplyMultiDamage clears the level only of an entity TraceAttack added damage to: not of a player
+		// under spawn protection or with DAMAGE_NO, a hostage that can't be hurt, or a wall
+		if (hHitEntity)
+			hHitEntity->ResetDmgPenetrationLevel();
 	}
 
 	vecRet.x = x * vecSpread;
